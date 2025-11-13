@@ -1,45 +1,73 @@
-version: '3'
+version: "3.8"
 
 services:
-  clickhouse:
-    image: clickhouse/clickhouse-server
-    ports:
-      - "8123:8123"
-      - "9000:9000"
+  postgres:
+    image: postgres:13
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
     volumes:
-      - ./clickhouse-user.xml:/etc/clickhouse-server/users.d/custom-users.xml:ro
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  superset:
+    image: apache/superset:3.0.0
+    container_name: superset
+    environment:
+      SUPERSET_SECRET_KEY: Birganym123
+      DATABASE_DB: airflow
+      DATABASE_USER: airflow
+      DATABASE_PASSWORD: airflow
+      DATABASE_HOST: postgres
+    depends_on:
+      - postgres
+    ports:
+      - "8088:8088"
+    volumes:
+      - ./superset:/app/superset_home
+    command: >
+      /bin/bash -c "
+        superset db upgrade &&
+        superset fab create-admin --username admin --firstname Admin --lastname User --email admin@superset.com --password admin --role Admin || true &&
+        superset init &&
+        superset run -h 0.0.0.0 -p 8088 --with-threads --reload --debugger
+      "
 
   airflow-init:
     image: apache/airflow:2.7.0
     depends_on:
-      - clickhouse
+      - postgres
     environment:
-      AIRFLOW__WEBSERVER__SECRET_KEY: Mika2u7w
+      AIRFLOW__WEBSERVER__SECRET_KEY: Birganym123
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:Mika2u7w@host.docker.internal:5432/data_filter
-      AIRFLOW__CORE__FERNET_KEY: ''
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: '1Up_x5bhlVh3Q4kJcDpaGEArXZk0q6Mk94Iz1ISY2YY='
       AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
     volumes:
       - ./dags:/opt/airflow/dags
       - ./data:/opt/airflow/data
-    entrypoint: ["airflow", "db", "init"]
+    entrypoint: /bin/bash
+    command: -c "airflow db init"
+
+
 
   airflow-webserver:
     build: .
     image: airflow-custom
-    restart: always
     depends_on:
       - airflow-init
       - airflow-scheduler
     environment:
-      AIRFLOW__WEBSERVER__SECRET_KEY: Mika2u7w
+      AIRFLOW__WEBSERVER__SECRET_KEY: Birganym123
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:Mika2u7w@host.docker.internal:5432/data_filter
-      AIRFLOW__CORE__FERNET_KEY: ''
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: 'myfernetkeyexample1234567890='
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
       AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
       _AIRFLOW_WWW_USER_USERNAME: admin
-      _AIRFLOW_WWW_USER_PASSWORD: Mika2u7w
+      _AIRFLOW_WWW_USER_PASSWORD: Birganym123
     volumes:
       - ./dags:/opt/airflow/dags
       - ./data:/opt/airflow/data
@@ -51,44 +79,19 @@ services:
   airflow-scheduler:
     build: .
     image: airflow-custom
-    restart: always
     depends_on:
       - airflow-init
     environment:
-      AIRFLOW__WEBSERVER__SECRET_KEY: Mika2u7w
+      AIRFLOW__WEBSERVER__SECRET_KEY: Birganym123
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:Mika2u7w@host.docker.internal:5432/data_filter
-      AIRFLOW__CORE__FERNET_KEY: 'Mika2005'
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: 'myfernetkeyexample1234567890='
       AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
     volumes:
       - ./dags:/opt/airflow/dags
       - ./data:/opt/airflow/data
     command: scheduler
 
-  superset:
-    image: apache/superset:latest
-    container_name: superset
-    environment:
-      - SUPERSET_SECRET_KEY=Mika2u7w
-      - ADMIN_USERNAME=admin
-      - ADMIN_PASSWORD=admin
-      - ADMIN_EMAIL=mutanterfmika@gmail.com
-    ports:
-      - "8088:8088"
-    volumes:
-      - ./superset:/app/superset_home
-      - superset_data:/app/superset_home/.superset
-      - ./superset/superset_config.py:/app/pythonpath/superset_config.py
-    depends_on:
-      - clickhouse
-    command: >
-      /bin/bash -c "
-      pip install clickhouse-connect &&
-      /app/superset_home/docker-init.sh &&
-      superset run -h 0.0.0.0 -p 8088"
-
-
 volumes:
-  superset_data:
-  airflow_webserver_data:
   postgres_data:
+  airflow_webserver_data:

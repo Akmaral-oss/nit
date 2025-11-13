@@ -1,3 +1,0 @@
-apache-airflow==2.7.0
-clickhouse-driver
-pandas

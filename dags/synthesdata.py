@@ -3,16 +3,14 @@ import numpy as np
 from sdv.metadata import SingleTableMetadata
 from sdv.single_table import GaussianCopulaSynthesizer
 from sklearn.preprocessing import LabelEncoder
-from sqlalchemy import create_engine
 
-POSTGRES_URI = "postgresql+psycopg2://postgres:Mika2u7w@localhost:5432/data_filter"
-engine = create_engine(POSTGRES_URI)
 
-df = pd.read_sql("SELECT * FROM cks_notsyn", con=engine)
+df = pd.read_csv("data\CKS.csv", sep=";")
 
+print(df.columns)
 dependent_columns = [
-    'full_kato_name', 'kato_2_name', 'kato_2',
-    'kato_4_name', 'kato_4', 'kato_42', 'count_iin'
+    'FULL_KATO_NAME', 'KATO_2_NAME', 'KATO_2',
+    'KATO_4_NAME', 'KATO_4', 'KATO_42', 'count_iin'
 ]
 df_model = df.drop(columns=dependent_columns, errors='ignore')
 
@@ -34,17 +32,17 @@ synthetic = model.sample(10000)
 for col, encoder in encoders.items():
     synthetic[col] = encoder.inverse_transform(synthetic[col].astype(int))
 
-synthetic['kato_4'] = np.random.choice(df['kato_4'].unique(), size=len(synthetic))
-synthetic['kato_42'] = synthetic['kato_4']
-synthetic['kato_2'] = synthetic['kato_4'].astype(str).str[:4]
+synthetic['KATO_4'] = np.random.choice(df['KATO_4'].unique(), size=len(synthetic))
+synthetic['KATO_42'] = synthetic['KATO_4']
+synthetic['KATO_2'] = synthetic['KATO_4'].astype(str).str[:4]
 synthetic['count_iin'] = np.clip(
     np.random.normal(loc=3, scale=1.5, size=len(synthetic)).astype(int), 1, 15
 )
 
-kato_df = df[['kato_2', 'kato_2_name', 'kato_4', 'kato_4_name', 'full_kato_name']].drop_duplicates()
+kato_df = df[['KATO_2', 'KATO_2_NAME', 'KATO_4', 'KATO_4_NAME', 'FULL_KATO_NAME']].drop_duplicates()
 
-synthetic = synthetic.merge(kato_df, on='kato_4', how='left')
+synthetic = synthetic.merge(kato_df, on='KATO_4', how='left')
 
-synthetic.to_sql("cks", con=engine, index=False, if_exists='replace')
+synthetic.to_csv("data\cks_synthetic.csv", index=False, sep=";")
 
 print("DONE")
